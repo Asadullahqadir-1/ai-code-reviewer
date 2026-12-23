@@ -1,0 +1,35 @@
+# AI Code Reviewer
+
+Reviews your git changes with a local model and comments only on lines you actually changed.
+
+Runs on your own computer with a free local model. No API key, no paid service.
+
+## Set up
+
+Install [Ollama](https://ollama.com) and Python 3.11 or newer, then:
+
+```
+ollama create local-ai -f Modelfile
+pip install -r requirements.txt
+```
+
+## Use it
+
+```
+python review.py          # uncommitted changes
+python review.py main     # everything since main
+```
+
+## How it works
+
+1. The git diff is parsed and every line gets its real line number.
+2. The model returns problems in a fixed format: file, line, severity, problem and fix.
+3. Code removes any comment that does not point at a line you added.
+4. The command fails if something serious is found, so it can be used in a git hook.
+
+## Limits
+
+- A small local model misses bugs and raises false alarms. It does not replace a human review.
+- It sees only the changed lines and a little around them, not the whole project.
+- The automated tests (`pytest`) use a stand-in for the model. Answer quality with a real model
+  has not been measured.
