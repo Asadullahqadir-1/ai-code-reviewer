@@ -54,13 +54,24 @@ def number_lines(diff: str) -> tuple[str, dict[str, set[int]]]:
     return "\n".join(output), added
 
 
+def parts(text: str) -> list[str]:
+    """Split the change between files, so that each part fits in the model."""
+    result = [""]
+    for file in re.split(r"\n(?=\nFILE )", text):
+        if len(file) > MAX_CHARS:
+            name = file.strip().splitlines()[0].removeprefix("FILE ")
+            raise ValueError(f"The change in {name} is too large to review at once. Commit it in smaller parts.")
+        if len(result[-1]) + len(file) > MAX_CHARS:
+            result.append("")
+        result[-1] += file + "\n"
+    return result
+
+
 def review(diff: str) -> list[Finding]:
     text, added = number_lines(diff)
     if not any(added.values()):
         return []
-    if len(text) > MAX_CHARS:
-        raise ValueError("That change is too large to review at once. Review it in smaller parts.")
-    findings = ask_json(PROMPT, text, Review).findings
+    findings = [f for part in parts(text) for f in ask_json(PROMPT, part, Review).findings]
     # Drop comments about files or lines that were not changed.
     return sorted((f for f in findings if f.line in added.get(f.file, ())), key=lambda f: ORDER[f.severity])
 

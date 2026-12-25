@@ -37,3 +37,24 @@ def test_nothing_to_review_and_too_much_to_review(monkeypatch):
     monkeypatch.setattr(app, "MAX_CHARS", 10)
     with pytest.raises(ValueError):
         review(DIFF)
+
+
+def test_a_large_change_is_reviewed_file_by_file(monkeypatch):
+    second = DIFF.replace("app.py", "web.py")
+    size = len(number_lines(DIFF)[0])
+    monkeypatch.setattr(app, "MAX_CHARS", size + 10)
+    seen = []
+
+    def fake(prompt, text, shape):
+        name = "app.py" if "FILE app.py" in text else "web.py"
+        seen.append(text)
+        return Review(findings=[Finding(file=name, line=2, severity="low", problem="p", fix="f")])
+    monkeypatch.setattr(app, "ask_json", fake)
+    assert [f.file for f in review(DIFF + second)] == ["app.py", "web.py"]
+    assert len(seen) == 2 and all(text.count("FILE ") == 1 for text in seen)
+
+
+def test_the_file_that_is_too_large_is_named(monkeypatch):
+    monkeypatch.setattr(app, "MAX_CHARS", 10)
+    with pytest.raises(ValueError, match="app.py is too large"):
+        review(DIFF)
