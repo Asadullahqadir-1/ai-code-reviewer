@@ -1,4 +1,6 @@
-"""Usage: python review.py [BASE]      BASE is a branch or commit; without it, uncommitted changes are reviewed"""
+"""Usage: python review.py [BASE] [--min medium]
+BASE is a branch or commit; without it, uncommitted changes are reviewed.
+--min hides less serious problems: high, medium or low."""
 import re
 import subprocess
 import sys
@@ -87,17 +89,22 @@ def git(*command: str) -> str:
 
 
 def main():
-    base = sys.argv[1] if len(sys.argv) > 1 else "HEAD"
-    if base.startswith("-"):
+    args, least = sys.argv[1:], "low"
+    if len(args) > 1 and args[-2] == "--min":
+        args, least = args[:-2], args[-1]
+    base = args[0] if args else "HEAD"
+    if len(args) > 1 or base.startswith("-") or least not in ORDER:
         sys.exit(__doc__)
     diff = git("diff", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base, "--", ":/", *GENERATED)
     if new := git("ls-files", "--others", "--exclude-standard", "--", ":/").splitlines():
         print(f"Not reviewed, because git does not track them yet: {', '.join(new[:5])}"
               + (f" and {len(new) - 5} more" if len(new) > 5 else "") + "\nRun 'git add -N .' to include new files.\n")
-    findings = review(diff)
+    found = review(diff)
+    findings = [f for f in found if ORDER[f.severity] <= ORDER[least]]
     for f in findings:
         print(f"[{f.severity}] {f.file}:{f.line}\n  {f.problem}\n  Fix: {f.fix}\n")
-    print(f"{len(findings)} problem(s) found.")
+    print(f"{len(findings)} problem(s) found."
+          + (f" {len(found) - len(findings)} less serious one(s) not shown." if len(found) > len(findings) else ""))
     if any(f.severity == "high" for f in findings):
         raise SystemExit(1)
 

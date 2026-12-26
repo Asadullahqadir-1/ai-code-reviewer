@@ -18,6 +18,7 @@ pip install -r requirements.txt
 ```
 python review.py          # uncommitted changes
 python review.py main     # everything since main
+python review.py main --min high     # serious problems only
 ```
 
 ## How it works

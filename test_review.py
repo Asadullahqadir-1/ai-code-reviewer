@@ -93,3 +93,16 @@ def test_generated_files_are_left_out(repo, monkeypatch):
     (repo / "app.py").write_text("x = 2\n")
     app.main()
     assert [line for line in seen[0].splitlines() if line.startswith("FILE")] == ["FILE app.py", "FILE web/site.js"]
+
+
+def test_less_serious_problems_can_be_hidden(monkeypatch, capsys):
+    found = [Finding(file="a.py", line=1, severity=s, problem=f"{s} problem", fix="x") for s in ("medium", "low")]
+    monkeypatch.setattr(app, "git", lambda *a: "")
+    monkeypatch.setattr(app, "review", lambda diff: found)
+    monkeypatch.setattr("sys.argv", ["review.py", "main", "--min", "medium"])
+    app.main()
+    out = capsys.readouterr().out
+    assert "medium problem" in out and "low problem" not in out and "1 less serious" in out
+    monkeypatch.setattr("sys.argv", ["review.py", "--min", "huge"])
+    with pytest.raises(SystemExit, match="Usage"):
+        app.main()
