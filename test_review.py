@@ -106,3 +106,14 @@ def test_less_serious_problems_can_be_hidden(monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["review.py", "--min", "huge"])
     with pytest.raises(SystemExit, match="Usage"):
         app.main()
+
+
+def test_the_review_can_be_saved_as_a_checklist(tmp_path, monkeypatch):
+    monkeypatch.setattr(app, "git", lambda *a: "")
+    monkeypatch.setattr(app, "review", lambda diff: [Finding(file="a.py", line=3, severity="high", problem="Crash", fix="Check it")])
+    monkeypatch.setattr("sys.argv", ["review.py", "--save", str(tmp_path / "r.md"), "--min", "high"])
+    with pytest.raises(SystemExit):  # serious problems still give exit code 1
+        app.main()
+    assert "- [ ] **high** `a.py:3` Crash\n  Fix: Check it" in (tmp_path / "r.md").read_text(encoding="utf-8")
+    with pytest.raises(ValueError, match="already exists"):
+        app.main()

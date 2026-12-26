@@ -1,9 +1,10 @@
-"""Usage: python review.py [BASE] [--min medium]
+"""Usage: python review.py [BASE] [--min medium] [--save review.md]
 BASE is a branch or commit; without it, uncommitted changes are reviewed.
 --min hides less serious problems: high, medium or low."""
 import re
 import subprocess
 import sys
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel
@@ -81,6 +82,12 @@ def review(diff: str) -> list[Finding]:
     return sorted((f for f in findings if f.line in added.get(f.file, ())), key=lambda f: ORDER[f.severity])
 
 
+def to_markdown(findings: list[Finding]) -> str:
+    """A checklist that can be pasted into a pull request."""
+    return "\n".join(["# Review", ""] + [f"- [ ] **{f.severity}** `{f.file}:{f.line}` {f.problem}\n  Fix: {f.fix}" for f in findings]
+                     + ([] if findings else ["No problems found."])) + "\n"
+
+
 def git(*command: str) -> str:
     result = subprocess.run(["git", *command], capture_output=True, text=True, encoding="utf-8", errors="replace")
     if result.returncode:
@@ -89,12 +96,17 @@ def git(*command: str) -> str:
 
 
 def main():
-    args, least = sys.argv[1:], "low"
-    if len(args) > 1 and args[-2] == "--min":
-        args, least = args[:-2], args[-1]
+    args, options = sys.argv[1:], {"--min": "low"}
+    while len(args) > 1 and args[-2] in ("--min", "--save"):
+        options[args[-2]] = args[-1]
+        args = args[:-2]
+    least = options["--min"]
     base = args[0] if args else "HEAD"
     if len(args) > 1 or base.startswith("-") or least not in ORDER:
         sys.exit(__doc__)
+    output = Path(options["--save"]) if "--save" in options else None
+    if output and output.exists():
+        raise ValueError(f"{output} already exists. Choose another name.")
     diff = git("diff", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base, "--", ":/", *GENERATED)
     if new := git("ls-files", "--others", "--exclude-standard", "--", ":/").splitlines():
         print(f"Not reviewed, because git does not track them yet: {', '.join(new[:5])}"
@@ -105,6 +117,9 @@ def main():
         print(f"[{f.severity}] {f.file}:{f.line}\n  {f.problem}\n  Fix: {f.fix}\n")
     print(f"{len(findings)} problem(s) found."
           + (f" {len(found) - len(findings)} less serious one(s) not shown." if len(found) > len(findings) else ""))
+    if output:
+        output.write_text(to_markdown(findings), encoding="utf-8")
+        print(f"Saved to {output}")
     if any(f.severity == "high" for f in findings):
         raise SystemExit(1)
 
