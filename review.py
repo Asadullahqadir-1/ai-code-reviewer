@@ -9,6 +9,9 @@ from pydantic import BaseModel
 from llm import ask_json, run_cli
 
 MAX_CHARS = 24_000
+# Written by tools, often thousands of lines long, and not useful to review
+GENERATED = [f":(top,exclude,glob)**/{name}" for name in (
+    "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "uv.lock", "Cargo.lock", "composer.lock", "*.min.js", "*.min.css")]
 ORDER = {"high": 0, "medium": 1, "low": 2}
 
 
@@ -87,8 +90,8 @@ def main():
     base = sys.argv[1] if len(sys.argv) > 1 else "HEAD"
     if base.startswith("-"):
         sys.exit(__doc__)
-    diff = git("diff", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base, "--")
-    if new := git("ls-files", "--others", "--exclude-standard").splitlines():
+    diff = git("diff", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base, "--", ":/", *GENERATED)
+    if new := git("ls-files", "--others", "--exclude-standard", "--", ":/").splitlines():
         print(f"Not reviewed, because git does not track them yet: {', '.join(new[:5])}"
               + (f" and {len(new) - 5} more" if len(new) > 5 else "") + "\nRun 'git add -N .' to include new files.\n")
     findings = review(diff)

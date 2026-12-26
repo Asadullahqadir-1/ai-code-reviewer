@@ -80,3 +80,16 @@ def test_new_files_are_mentioned_until_git_tracks_them(repo, monkeypatch, capsys
     app.git("add", "-N", ".")
     app.main()
     assert "Not reviewed" not in capsys.readouterr().out and "FILE new.py" in seen[0]
+
+
+def test_generated_files_are_left_out(repo, monkeypatch):
+    seen = []
+    monkeypatch.setattr(app, "ask_json", lambda prompt, text, shape: seen.append(text) or Review(findings=[]))
+    (repo / "web").mkdir()
+    for name in ("package-lock.json", "web/yarn.lock", "web/site.min.js", "web/site.js"):
+        (repo / name).write_text("x\n")
+    app.git("add", ".")
+    monkeypatch.chdir(repo / "web")  # the whole project is reviewed, wherever the command runs
+    (repo / "app.py").write_text("x = 2\n")
+    app.main()
+    assert [line for line in seen[0].splitlines() if line.startswith("FILE")] == ["FILE app.py", "FILE web/site.js"]
