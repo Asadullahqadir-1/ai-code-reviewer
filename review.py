@@ -1,6 +1,7 @@
-"""Usage: python review.py [BASE] [--min medium] [--save review.md]
+"""Usage: python review.py [BASE] [--min medium] [--save review.md] [--staged]
 BASE is a branch or commit; without it, uncommitted changes are reviewed.
---min hides less serious problems: high, medium or low."""
+--min hides less serious problems: high, medium or low.
+--staged reviews only what "git add" has picked for the next commit."""
 import re
 import subprocess
 import sys
@@ -96,7 +97,8 @@ def git(*command: str) -> str:
 
 
 def main():
-    args, options = sys.argv[1:], {"--min": "low"}
+    staged = "--staged" in sys.argv
+    args, options = [a for a in sys.argv[1:] if a != "--staged"], {"--min": "low"}
     while len(args) > 1 and args[-2] in ("--min", "--save"):
         options[args[-2]] = args[-1]
         args = args[:-2]
@@ -107,8 +109,8 @@ def main():
     output = Path(options["--save"]) if "--save" in options else None
     if output and output.exists():
         raise ValueError(f"{output} already exists. Choose another name.")
-    diff = git("diff", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base, "--", ":/", *GENERATED)
-    if new := git("ls-files", "--others", "--exclude-standard", "--", ":/").splitlines():
+    diff = git("diff", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", *(["--cached"] if staged else []), base, "--", ":/", *GENERATED)
+    if not staged and (new := git("ls-files", "--others", "--exclude-standard", "--", ":/").splitlines()):
         print(f"Not reviewed, because git does not track them yet: {', '.join(new[:5])}"
               + (f" and {len(new) - 5} more" if len(new) > 5 else "") + "\nRun 'git add -N .' to include new files.\n")
     found = review(diff)

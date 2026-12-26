@@ -17,6 +17,7 @@ pip install -r requirements.txt
 
 ```
 python review.py          # uncommitted changes
+python review.py --staged # only what you picked with git add
 python review.py main     # everything since main
 python review.py main --min high     # serious problems only
 python review.py main --save review.md     # a checklist for the pull request

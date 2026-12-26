@@ -117,3 +117,22 @@ def test_the_review_can_be_saved_as_a_checklist(tmp_path, monkeypatch):
     assert "- [ ] **high** `a.py:3` Crash\n  Fix: Check it" in (tmp_path / "r.md").read_text(encoding="utf-8")
     with pytest.raises(ValueError, match="already exists"):
         app.main()
+
+
+def test_staged_leaves_out_changes_that_were_not_added(tmp_path, monkeypatch):
+    import subprocess
+    git = lambda *c: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *c], cwd=tmp_path, check=True, capture_output=True)
+    (tmp_path / "a.py").write_text("one\n")
+    git("init")
+    git("add", ".")
+    git("commit", "-m", "x")
+    (tmp_path / "a.py").write_text("one\ntwo\n")
+    git("add", ".")
+    (tmp_path / "a.py").write_text("one\ntwo\nthree\n")
+    monkeypatch.chdir(tmp_path)
+    seen = []
+    monkeypatch.setattr(app, "review", lambda diff: seen.append(diff) or [])
+    for flags in ([], ["--staged"]):
+        monkeypatch.setattr("sys.argv", ["review.py", *flags])
+        app.main()
+    assert "+three" in seen[0] and "+two" in seen[1] and "+three" not in seen[1]
