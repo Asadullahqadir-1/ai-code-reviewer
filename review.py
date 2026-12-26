@@ -76,15 +76,22 @@ def review(diff: str) -> list[Finding]:
     return sorted((f for f in findings if f.line in added.get(f.file, ())), key=lambda f: ORDER[f.severity])
 
 
+def git(*command: str) -> str:
+    result = subprocess.run(["git", *command], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if result.returncode:
+        raise RuntimeError((result.stderr.strip() or "git failed").splitlines()[0])
+    return result.stdout
+
+
 def main():
     base = sys.argv[1] if len(sys.argv) > 1 else "HEAD"
     if base.startswith("-"):
         sys.exit(__doc__)
-    result = subprocess.run(["git", "diff", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base, "--"],
-                            capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if result.returncode:
-        raise RuntimeError((result.stderr.strip() or "git failed").splitlines()[0])
-    findings = review(result.stdout)
+    diff = git("diff", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base, "--")
+    if new := git("ls-files", "--others", "--exclude-standard").splitlines():
+        print(f"Not reviewed, because git does not track them yet: {', '.join(new[:5])}"
+              + (f" and {len(new) - 5} more" if len(new) > 5 else "") + "\nRun 'git add -N .' to include new files.\n")
+    findings = review(diff)
     for f in findings:
         print(f"[{f.severity}] {f.file}:{f.line}\n  {f.problem}\n  Fix: {f.fix}\n")
     print(f"{len(findings)} problem(s) found.")

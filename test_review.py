@@ -58,3 +58,25 @@ def test_the_file_that_is_too_large_is_named(monkeypatch):
     monkeypatch.setattr(app, "MAX_CHARS", 10)
     with pytest.raises(ValueError, match="app.py is too large"):
         review(DIFF)
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "app.py").write_text("x = 1\n")
+    app.git("init")
+    app.git("add", ".")
+    app.git("-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-m", "start")
+    monkeypatch.setattr("sys.argv", ["review.py"])
+    return tmp_path
+
+
+def test_new_files_are_mentioned_until_git_tracks_them(repo, monkeypatch, capsys):
+    seen = []
+    monkeypatch.setattr(app, "ask_json", lambda prompt, text, shape: seen.append(text) or Review(findings=[]))
+    (repo / "new.py").write_text("y = 2\n")
+    app.main()
+    assert "Not reviewed" in capsys.readouterr().out and not seen
+    app.git("add", "-N", ".")
+    app.main()
+    assert "Not reviewed" not in capsys.readouterr().out and "FILE new.py" in seen[0]
