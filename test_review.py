@@ -174,3 +174,15 @@ def test_only_one_folder_is_reviewed(repo, monkeypatch, capsys):
     app.main()
     assert "FILE web/site.js" in seen[0] and "app.py" not in seen[0]
     assert "extra.py" not in capsys.readouterr().out
+
+
+def test_files_in_reviewignore_are_left_out(repo, monkeypatch):
+    seen = []
+    monkeypatch.setattr(app, "ask_json", lambda prompt, text, shape: seen.append(text) or Review(findings=[]))
+    (repo / "docs").mkdir()
+    for name in ("docs/guide.md", "icon.svg", "main.py"):
+        (repo / name).write_text("x\n")
+    (repo / ".reviewignore").write_text("# not code\ndocs/**\n\n**/*.svg\n.reviewignore\n")
+    app.git("add", ".")
+    app.main()
+    assert [line for line in seen[0].splitlines() if line.startswith("FILE")] == ["FILE main.py"]

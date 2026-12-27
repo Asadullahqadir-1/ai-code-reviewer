@@ -75,6 +75,13 @@ def parts(text: str) -> list[str]:
     return result
 
 
+def ignored(folder: Path) -> list[str]:
+    """Patterns from .reviewignore in the top folder of the project, one on each line."""
+    file = folder / ".reviewignore"
+    lines = file.read_text(encoding="utf-8-sig").splitlines() if file.exists() else []
+    return [f":(top,exclude,glob){line.strip()}" for line in lines if line.strip() and not line.startswith("#")]
+
+
 def review(diff: str) -> list[Finding]:
     text, added = number_lines(diff)
     if not any(added.values()):
@@ -113,7 +120,8 @@ def main():
     output = Path(options["--save"]) if "--save" in options else None
     if output and output.exists():
         raise ValueError(f"{output} already exists. Choose another name.")
-    diff = git("diff", "--no-color", "--no-ext-diff", "--diff-filter=d", "--src-prefix=a/", "--dst-prefix=b/", *(["--cached"] if staged else []), base, "--", place, *GENERATED)
+    skip = ignored(Path(git("rev-parse", "--show-toplevel").strip()))
+    diff = git("diff", "--no-color", "--no-ext-diff", "--diff-filter=d", "--src-prefix=a/", "--dst-prefix=b/", *(["--cached"] if staged else []), base, "--", place, *GENERATED, *skip)
     if not staged and (new := git("ls-files", "--others", "--exclude-standard", "--", place).splitlines()):
         print(f"Not reviewed, because git does not track them yet: {', '.join(new[:5])}"
               + (f" and {len(new) - 5} more" if len(new) > 5 else "") + "\nRun 'git add -N .' to include new files.\n")

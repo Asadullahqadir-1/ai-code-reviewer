@@ -24,6 +24,9 @@ python review.py main --only src     # one folder or file
 python review.py main --save review.md     # a checklist for the pull request
 ```
 
+To skip more files, list them in `.reviewignore` in the top folder, one pattern on each line, such as
+`docs/**` or `**/*.svg`.
+
 ## How it works
 
 1. The git diff is parsed and every line gets its real line number. A large change is split by file.
