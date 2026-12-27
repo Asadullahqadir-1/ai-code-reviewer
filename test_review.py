@@ -151,3 +151,12 @@ def test_a_repeated_comment_is_shown_once(monkeypatch):
     monkeypatch.setattr(app, "ask_json", lambda *a: Review(findings=[
         make("low", "Not closed"), make("high", "not  closed"), make("low", "Not closed", 3), make("low", "Other")]))
     assert [(f.severity, f.line, f.problem) for f in review(DIFF)] == [("high", 2, "not  closed"), ("low", 3, "Not closed"), ("low", 2, "Other")]
+
+
+def test_problems_are_counted_by_severity(monkeypatch, capsys):
+    monkeypatch.setattr(app, "git", lambda *a: "")
+    monkeypatch.setattr(app, "review", lambda diff: [
+        Finding(file="a.py", line=n, severity=s, problem="p", fix="f") for n, s in enumerate(("medium", "low", "low"))])
+    monkeypatch.setattr("sys.argv", ["review.py"])
+    app.main()
+    assert "3 problem(s) found: 1 medium, 2 low." in capsys.readouterr().out

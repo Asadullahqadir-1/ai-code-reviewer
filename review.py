@@ -119,7 +119,8 @@ def main():
     findings = [f for f in found if ORDER[f.severity] <= ORDER[least]]
     for f in findings:
         print(f"[{f.severity}] {f.file}:{f.line}\n  {f.problem}\n  Fix: {f.fix}\n")
-    print(f"{len(findings)} problem(s) found."
+    counts = ", ".join(f"{n} {level}" for level in ORDER if (n := sum(f.severity == level for f in findings)))
+    print(f"{len(findings)} problem(s) found" + (f": {counts}." if counts else ".")
           + (f" {len(found) - len(findings)} less serious one(s) not shown." if len(found) > len(findings) else ""))
     if output:
         output.write_text(to_markdown(findings), encoding="utf-8")
