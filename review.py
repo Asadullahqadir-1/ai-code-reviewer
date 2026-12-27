@@ -1,8 +1,10 @@
-"""Usage: python review.py [BASE] [--min medium] [--save review.md] [--only src] [--staged]
+"""Usage: python review.py [BASE] [--min medium] [--save review.md] [--only src] [--staged] [--json]
 BASE is a branch or commit; without it, uncommitted changes are reviewed.
 --min hides less serious problems: high, medium or low.
 --only reviews one folder or file, named from the top of the project.
---staged reviews only what "git add" has picked for the next commit."""
+--staged reviews only what "git add" has picked for the next commit.
+--json prints a list that other programs can read."""
+import json
 import re
 import subprocess
 import sys
@@ -107,8 +109,8 @@ def git(*command: str) -> str:
 
 
 def main():
-    staged = "--staged" in sys.argv
-    args, options = [a for a in sys.argv[1:] if a != "--staged"], {"--min": "low"}
+    staged, as_json = "--staged" in sys.argv, "--json" in sys.argv
+    args, options = [a for a in sys.argv[1:] if a not in ("--staged", "--json")], {"--min": "low"}
     while len(args) > 1 and args[-2] in ("--min", "--save", "--only"):
         options[args[-2]] = args[-1]
         args = args[:-2]
@@ -124,17 +126,20 @@ def main():
     diff = git("diff", "--no-color", "--no-ext-diff", "--diff-filter=d", "--src-prefix=a/", "--dst-prefix=b/", *(["--cached"] if staged else []), base, "--", place, *GENERATED, *skip)
     if not staged and (new := git("ls-files", "--others", "--exclude-standard", "--", place).splitlines()):
         print(f"Not reviewed, because git does not track them yet: {', '.join(new[:5])}"
-              + (f" and {len(new) - 5} more" if len(new) > 5 else "") + "\nRun 'git add -N .' to include new files.\n")
+              + (f" and {len(new) - 5} more" if len(new) > 5 else "") + "\nRun 'git add -N .' to include new files.\n", file=sys.stderr if as_json else sys.stdout)
     found = review(diff)
     findings = [f for f in found if ORDER[f.severity] <= ORDER[least]]
-    for f in findings:
+    if as_json:
+        print(json.dumps([f.model_dump() for f in findings], indent=2, ensure_ascii=False))
+    for f in [] if as_json else findings:
         print(f"[{f.severity}] {f.file}:{f.line}\n  {f.problem}\n  Fix: {f.fix}\n")
     counts = ", ".join(f"{n} {level}" for level in ORDER if (n := sum(f.severity == level for f in findings)))
-    print(f"{len(findings)} problem(s) found" + (f": {counts}." if counts else ".")
-          + (f" {len(found) - len(findings)} less serious one(s) not shown." if len(found) > len(findings) else ""))
+    if not as_json:
+        print(f"{len(findings)} problem(s) found" + (f": {counts}." if counts else ".")
+              + (f" {len(found) - len(findings)} less serious one(s) not shown." if len(found) > len(findings) else ""))
     if output:
         output.write_text(to_markdown(findings), encoding="utf-8")
-        print(f"Saved to {output}")
+        print(f"Saved to {output}", file=sys.stderr if as_json else sys.stdout)
     if any(f.severity == "high" for f in findings):
         raise SystemExit(1)
 

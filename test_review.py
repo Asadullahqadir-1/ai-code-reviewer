@@ -186,3 +186,14 @@ def test_files_in_reviewignore_are_left_out(repo, monkeypatch):
     app.git("add", ".")
     app.main()
     assert [line for line in seen[0].splitlines() if line.startswith("FILE")] == ["FILE main.py"]
+
+
+def test_json_output_holds_nothing_else(monkeypatch, capsys):
+    import json
+    monkeypatch.setattr(app, "git", lambda *command: "new.py\n" if "ls-files" in command else "")
+    monkeypatch.setattr(app, "review", lambda diff: [Finding(file="a.py", line=3, severity="low", problem="p", fix="f")])
+    monkeypatch.setattr("sys.argv", ["review.py", "--json"])
+    app.main()
+    shown = capsys.readouterr()
+    assert json.loads(shown.out) == [{"file": "a.py", "line": 3, "severity": "low", "problem": "p", "fix": "f"}]
+    assert "Not reviewed" in shown.err
