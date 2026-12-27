@@ -144,3 +144,10 @@ def test_deleted_files_are_not_sent_to_the_model(repo, monkeypatch):
     (repo / "app.py").unlink()
     app.main()
     assert seen == [""]
+
+
+def test_a_repeated_comment_is_shown_once(monkeypatch):
+    make = lambda severity, problem, line=2: Finding(file="app.py", line=line, severity=severity, problem=problem, fix="f")
+    monkeypatch.setattr(app, "ask_json", lambda *a: Review(findings=[
+        make("low", "Not closed"), make("high", "not  closed"), make("low", "Not closed", 3), make("low", "Other")]))
+    assert [(f.severity, f.line, f.problem) for f in review(DIFF)] == [("high", 2, "not  closed"), ("low", 3, "Not closed"), ("low", 2, "Other")]

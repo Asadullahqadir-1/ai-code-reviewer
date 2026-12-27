@@ -80,7 +80,9 @@ def review(diff: str) -> list[Finding]:
         return []
     findings = [f for part in parts(text) for f in ask_json(PROMPT, part, Review).findings]
     # Drop comments about files or lines that were not changed.
-    return sorted((f for f in findings if f.line in added.get(f.file, ())), key=lambda f: ORDER[f.severity])
+    kept = sorted((f for f in findings if f.line in added.get(f.file, ())), key=lambda f: ORDER[f.severity])
+    # Small models often repeat themselves. The most serious copy comes first, so that one stays.
+    return list({(f.file, f.line, " ".join(f.problem.lower().split())): f for f in reversed(kept)}.values())[::-1]
 
 
 def to_markdown(findings: list[Finding]) -> str:
