@@ -109,7 +109,7 @@ def main():
     output = Path(options["--save"]) if "--save" in options else None
     if output and output.exists():
         raise ValueError(f"{output} already exists. Choose another name.")
-    diff = git("diff", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", *(["--cached"] if staged else []), base, "--", ":/", *GENERATED)
+    diff = git("diff", "--no-color", "--no-ext-diff", "--diff-filter=d", "--src-prefix=a/", "--dst-prefix=b/", *(["--cached"] if staged else []), base, "--", ":/", *GENERATED)
     if not staged and (new := git("ls-files", "--others", "--exclude-standard", "--", ":/").splitlines()):
         print(f"Not reviewed, because git does not track them yet: {', '.join(new[:5])}"
               + (f" and {len(new) - 5} more" if len(new) > 5 else "") + "\nRun 'git add -N .' to include new files.\n")

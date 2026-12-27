@@ -136,3 +136,11 @@ def test_staged_leaves_out_changes_that_were_not_added(tmp_path, monkeypatch):
         monkeypatch.setattr("sys.argv", ["review.py", *flags])
         app.main()
     assert "+three" in seen[0] and "+two" in seen[1] and "+three" not in seen[1]
+
+
+def test_deleted_files_are_not_sent_to_the_model(repo, monkeypatch):
+    seen = []
+    monkeypatch.setattr(app, "review", lambda diff: seen.append(diff) or [])
+    (repo / "app.py").unlink()
+    app.main()
+    assert seen == [""]

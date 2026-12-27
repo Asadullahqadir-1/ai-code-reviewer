@@ -26,7 +26,7 @@ python review.py main --save review.md     # a checklist for the pull request
 ## How it works
 
 1. The git diff is parsed and every line gets its real line number. A large change is split by file.
-   Lock files and minified files are left out.
+   Lock files, minified files and deleted files are left out.
 2. The model returns problems in a fixed format: file, line, severity, problem and fix.
 3. Code removes any comment that does not point at a line you added.
 4. The command fails if something serious is found, so it can be used in a git hook.
