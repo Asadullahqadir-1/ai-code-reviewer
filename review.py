@@ -1,6 +1,7 @@
-"""Usage: python review.py [BASE] [--min medium] [--save review.md] [--staged]
+"""Usage: python review.py [BASE] [--min medium] [--save review.md] [--only src] [--staged]
 BASE is a branch or commit; without it, uncommitted changes are reviewed.
 --min hides less serious problems: high, medium or low.
+--only reviews one folder or file, named from the top of the project.
 --staged reviews only what "git add" has picked for the next commit."""
 import re
 import subprocess
@@ -101,18 +102,19 @@ def git(*command: str) -> str:
 def main():
     staged = "--staged" in sys.argv
     args, options = [a for a in sys.argv[1:] if a != "--staged"], {"--min": "low"}
-    while len(args) > 1 and args[-2] in ("--min", "--save"):
+    while len(args) > 1 and args[-2] in ("--min", "--save", "--only"):
         options[args[-2]] = args[-1]
         args = args[:-2]
     least = options["--min"]
     base = args[0] if args else "HEAD"
     if len(args) > 1 or base.startswith("-") or least not in ORDER:
         sys.exit(__doc__)
+    place = f":(top){options.get('--only', '')}"
     output = Path(options["--save"]) if "--save" in options else None
     if output and output.exists():
         raise ValueError(f"{output} already exists. Choose another name.")
-    diff = git("diff", "--no-color", "--no-ext-diff", "--diff-filter=d", "--src-prefix=a/", "--dst-prefix=b/", *(["--cached"] if staged else []), base, "--", ":/", *GENERATED)
-    if not staged and (new := git("ls-files", "--others", "--exclude-standard", "--", ":/").splitlines()):
+    diff = git("diff", "--no-color", "--no-ext-diff", "--diff-filter=d", "--src-prefix=a/", "--dst-prefix=b/", *(["--cached"] if staged else []), base, "--", place, *GENERATED)
+    if not staged and (new := git("ls-files", "--others", "--exclude-standard", "--", place).splitlines()):
         print(f"Not reviewed, because git does not track them yet: {', '.join(new[:5])}"
               + (f" and {len(new) - 5} more" if len(new) > 5 else "") + "\nRun 'git add -N .' to include new files.\n")
     found = review(diff)

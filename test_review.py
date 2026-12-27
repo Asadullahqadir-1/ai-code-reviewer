@@ -160,3 +160,17 @@ def test_problems_are_counted_by_severity(monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["review.py"])
     app.main()
     assert "3 problem(s) found: 1 medium, 2 low." in capsys.readouterr().out
+
+
+def test_only_one_folder_is_reviewed(repo, monkeypatch, capsys):
+    seen = []
+    monkeypatch.setattr(app, "ask_json", lambda prompt, text, shape: seen.append(text) or Review(findings=[]))
+    (repo / "web").mkdir()
+    (repo / "web" / "site.js").write_text("x\n")
+    app.git("add", ".")
+    (repo / "app.py").write_text("x = 2\n")
+    (repo / "extra.py").write_text("new\n")
+    monkeypatch.setattr("sys.argv", ["review.py", "--only", "web"])
+    app.main()
+    assert "FILE web/site.js" in seen[0] and "app.py" not in seen[0]
+    assert "extra.py" not in capsys.readouterr().out
