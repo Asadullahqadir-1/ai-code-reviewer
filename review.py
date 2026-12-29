@@ -102,7 +102,7 @@ def to_markdown(findings: list[Finding]) -> str:
 
 
 def git(*command: str) -> str:
-    result = subprocess.run(["git", *command], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    result = subprocess.run(["git", "-c", "core.quotePath=false", *command], capture_output=True, text=True, encoding="utf-8", errors="replace")
     if result.returncode:
         raise RuntimeError((result.stderr.strip() or "git failed").splitlines()[0])
     return result.stdout

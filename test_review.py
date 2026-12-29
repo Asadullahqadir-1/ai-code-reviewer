@@ -202,3 +202,11 @@ def test_json_output_holds_nothing_else(monkeypatch, capsys):
 def test_a_form_feed_does_not_move_the_line_numbers():
     text, added = number_lines("+++ b/a.py\n@@ -0,0 +1,3 @@\n+a\x0cb\n+c\n+d\n")
     assert added == {"a.py": {1, 2, 3}} and "3 +d" in text
+
+
+def test_file_names_with_other_letters(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    app.git("init")
+    (tmp_path / "caf\u00e9.py").write_text("x = 1\n", encoding="utf-8")
+    app.git("add", "-N", ".")
+    assert number_lines(app.git("diff"))[1] == {"caf\u00e9.py": {1}}
