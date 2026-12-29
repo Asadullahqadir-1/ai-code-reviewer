@@ -26,6 +26,7 @@ python review.py main --min high     # serious problems only
 python review.py main --only src     # one folder or file
 python review.py main --save review.md     # a checklist for the pull request
 python review.py main --json     # for other programs
+python review.py main --github   # in GitHub Actions, shows each problem next to its line
 ```
 
 To skip more files, list them in `.reviewignore` in the top folder, one pattern on each line, such as

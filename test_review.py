@@ -210,3 +210,8 @@ def test_file_names_with_other_letters(tmp_path, monkeypatch):
     (tmp_path / "caf\u00e9.py").write_text("x = 1\n", encoding="utf-8")
     app.git("add", "-N", ".")
     assert number_lines(app.git("diff"))[1] == {"caf\u00e9.py": {1}}
+
+
+def test_github_annotations_cannot_be_broken_by_the_text():
+    found = Finding(file="a,b.py", line=3, severity="high", problem="100% wrong\n::error::fake", fix="Use x")
+    assert app.annotation(found) == "::error file=a%2Cb.py,line=3::100%25 wrong%0A::error::fake%0AFix: Use x"

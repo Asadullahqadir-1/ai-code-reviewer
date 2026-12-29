@@ -3,7 +3,8 @@ BASE is a branch or commit; without it, uncommitted changes are reviewed.
 --min hides less serious problems: high, medium or low.
 --only reviews one folder or file, named from the top of the project.
 --staged reviews only what "git add" has picked for the next commit.
---json prints a list that other programs can read."""
+--json prints a list that other programs can read.
+--github also prints each problem so that GitHub Actions shows it next to the line."""
 import json
 import re
 import subprocess
@@ -101,6 +102,14 @@ def to_markdown(findings: list[Finding]) -> str:
                      + ([] if findings else ["No problems found."])) + "\n"
 
 
+def annotation(f: Finding) -> str:
+    """GitHub Actions turns a printed line such as "::error file=app.py,line=3::Text" into a comment on that line."""
+    plain = lambda text: text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    level = {"high": "error", "medium": "warning", "low": "notice"}[f.severity]
+    name = plain(f.file).replace(":", "%3A").replace(",", "%2C")
+    return f"::{level} file={name},line={f.line}::{plain(f.problem + chr(10) + 'Fix: ' + f.fix)}"
+
+
 def git(*command: str) -> str:
     result = subprocess.run(["git", "-c", "core.quotePath=false", *command], capture_output=True, text=True, encoding="utf-8", errors="replace")
     if result.returncode:
@@ -110,7 +119,7 @@ def git(*command: str) -> str:
 
 def main():
     staged, as_json = "--staged" in sys.argv, "--json" in sys.argv
-    args, options = [a for a in sys.argv[1:] if a not in ("--staged", "--json")], {"--min": "low"}
+    args, options = [a for a in sys.argv[1:] if a not in ("--staged", "--json", "--github")], {"--min": "low"}
     while len(args) > 1 and args[-2] in ("--min", "--save", "--only"):
         options[args[-2]] = args[-1]
         args = args[:-2]
@@ -131,6 +140,9 @@ def main():
     findings = [f for f in found if ORDER[f.severity] <= ORDER[least]]
     if as_json:
         print(json.dumps([f.model_dump() for f in findings], indent=2, ensure_ascii=False))
+    if "--github" in sys.argv:
+        for f in findings:
+            print(annotation(f), file=sys.stderr if as_json else sys.stdout)
     for f in [] if as_json else findings:
         print(f"[{f.severity}] {f.file}:{f.line}\n  {f.problem}\n  Fix: {f.fix}\n")
     counts = ", ".join(f"{n} {level}" for level in ORDER if (n := sum(f.severity == level for f in findings)))
