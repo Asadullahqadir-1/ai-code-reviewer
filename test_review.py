@@ -197,3 +197,8 @@ def test_json_output_holds_nothing_else(monkeypatch, capsys):
     shown = capsys.readouterr()
     assert json.loads(shown.out) == [{"file": "a.py", "line": 3, "severity": "low", "problem": "p", "fix": "f"}]
     assert "Not reviewed" in shown.err
+
+
+def test_a_form_feed_does_not_move_the_line_numbers():
+    text, added = number_lines("+++ b/a.py\n@@ -0,0 +1,3 @@\n+a\x0cb\n+c\n+d\n")
+    assert added == {"a.py": {1, 2, 3}} and "3 +d" in text

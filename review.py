@@ -43,7 +43,7 @@ def number_lines(diff: str) -> tuple[str, dict[str, set[int]]]:
     """Add line numbers for the model, and record which lines were added in each file."""
     output, added, file, line = [], {}, None, 0
     old_left = new_left = 0
-    for text in diff.splitlines():
+    for text in diff.split("\n"):  # splitlines() would also split at a form feed inside a line
         if old_left > 0 or new_left > 0:
             if text.startswith("+"):
                 added[file].add(line)
